@@ -5,6 +5,33 @@ import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertChallengeSchema, insertPickBanSessionSchema } from "@shared/schema";
 import { z } from "zod";
 
+// Utility functions
+function generateRoomCode(): string {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ123456789'; // Avoiding confusing chars like I, O, 0
+  let result = '';
+  for (let i = 0; i < 6; i++) {
+    result += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return result;
+}
+
+function calculateComboWeirdness(picks: string[], bans: string[]): number {
+  // Simple scoring algorithm - can be enhanced based on unit synergies
+  let score = 0;
+  
+  // Base score for number of units
+  score += picks.length * 10;
+  
+  // Bonus for diverse unit types (simplified for now)
+  const uniqueTypes = new Set(picks.map(pick => pick.split('-')[0]));
+  score += uniqueTypes.size * 15;
+  
+  // Random factor for "weirdness"
+  score += Math.floor(Math.random() * 20);
+  
+  return score;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
@@ -187,6 +214,205 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating battle stats:", error);
       res.status(500).json({ message: "Failed to update battle stats" });
+    }
+  });
+
+  // Deck of Fate endpoints
+  app.get("/api/deck-of-fate", isAuthenticated, async (req: any, res) => {
+    try {
+      const cards = await storage.getAllDeckOfFateCards();
+      res.json(cards);
+    } catch (error) {
+      console.error("Error fetching deck of fate cards:", error);
+      res.status(500).json({ message: "Failed to fetch cards" });
+    }
+  });
+
+  app.get("/api/deck-of-fate/random/:count", isAuthenticated, async (req: any, res) => {
+    try {
+      const count = parseInt(req.params.count) || 3;
+      const cards = await storage.getRandomDeckOfFateCards(Math.min(count, 10));
+      res.json(cards);
+    } catch (error) {
+      console.error("Error fetching random cards:", error);
+      res.status(500).json({ message: "Failed to fetch random cards" });
+    }
+  });
+
+  // Battle Room endpoints
+  app.post("/api/battle-rooms/create", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const roomCode = generateRoomCode();
+      
+      const battleRoom = await storage.createBattleRoom({
+        roomCode,
+        hostId: userId,
+        maxPlayers: 2,
+        currentPlayers: 1,
+        isActive: true,
+        expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour expiry
+      });
+
+      res.json(battleRoom);
+    } catch (error) {
+      console.error("Error creating battle room:", error);
+      res.status(500).json({ message: "Failed to create battle room" });
+    }
+  });
+
+  app.post("/api/battle-rooms/join", isAuthenticated, async (req: any, res) => {
+    try {
+      const { roomCode } = req.body;
+      const userId = req.user.claims.sub;
+
+      const room = await storage.joinBattleRoom(roomCode, userId);
+      if (!room) {
+        return res.status(404).json({ message: "Room not found or full" });
+      }
+
+      res.json(room);
+    } catch (error) {
+      console.error("Error joining battle room:", error);
+      res.status(500).json({ message: "Failed to join battle room" });
+    }
+  });
+
+  // Multiplayer session endpoints  
+  app.post("/api/multiplayer/create", isAuthenticated, async (req: any, res) => {
+    try {
+      const { roomCode, gameMode } = req.body;
+      const userId = req.user.claims.sub;
+
+      const session = await storage.createMultiplayerSession({
+        userId,
+        gameMode,
+        roomCode,
+        isMultiplayer: true,
+        player1Id: userId,
+        currentTurn: 'player1',
+        phase: 'picking',
+        picks: [],
+        bans: [],
+        player1Picks: [],
+        player1Bans: [],
+        player2Picks: [],
+        player2Bans: [],
+        deckOfFateCards: [],
+        isCompleted: false,
+      });
+
+      res.json(session);
+    } catch (error) {
+      console.error("Error creating multiplayer session:", error);
+      res.status(500).json({ message: "Failed to create multiplayer session" });
+    }
+  });
+
+  app.post("/api/multiplayer/:sessionId/pick", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { unitId } = req.body;
+      const userId = req.user.claims.sub;
+
+      const session = await storage.getMultiplayerSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      // Determine which player is making the pick
+      const isPlayer1 = session.player1Id === userId;
+      const isPlayer2 = session.player2Id === userId;
+
+      if (!isPlayer1 && !isPlayer2) {
+        return res.status(403).json({ message: "Not a participant in this session" });
+      }
+
+      // Check if it's the player's turn
+      const currentPlayer = session.currentTurn;
+      if ((currentPlayer === 'player1' && !isPlayer1) || (currentPlayer === 'player2' && !isPlayer2)) {
+        return res.status(400).json({ message: "Not your turn" });
+      }
+
+      // Update picks
+      const updates: Partial<typeof session> = {};
+      if (isPlayer1) {
+        updates.player1Picks = [...(session.player1Picks || []), unitId];
+        updates.currentTurn = 'player2';
+      } else {
+        updates.player2Picks = [...(session.player2Picks || []), unitId];
+        updates.currentTurn = 'player1';
+      }
+
+      const updatedSession = await storage.updateMultiplayerSession(sessionId, updates);
+      res.json(updatedSession);
+    } catch (error) {
+      console.error("Error making pick:", error);
+      res.status(500).json({ message: "Failed to make pick" });
+    }
+  });
+
+  app.post("/api/multiplayer/:sessionId/ban", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId } = req.params;
+      const { unitId } = req.body;
+      const userId = req.user.claims.sub;
+
+      const session = await storage.getMultiplayerSession(sessionId);
+      if (!session) {
+        return res.status(404).json({ message: "Session not found" });
+      }
+
+      // Similar logic to pick but for bans
+      const isPlayer1 = session.player1Id === userId;
+      const isPlayer2 = session.player2Id === userId;
+
+      if (!isPlayer1 && !isPlayer2) {
+        return res.status(403).json({ message: "Not a participant in this session" });
+      }
+
+      const currentPlayer = session.currentTurn;
+      if ((currentPlayer === 'player1' && !isPlayer1) || (currentPlayer === 'player2' && !isPlayer2)) {
+        return res.status(400).json({ message: "Not your turn" });
+      }
+
+      const updates: Partial<typeof session> = {};
+      if (isPlayer1) {
+        updates.player1Bans = [...(session.player1Bans || []), unitId];
+        updates.currentTurn = 'player2';
+      } else {
+        updates.player2Bans = [...(session.player2Bans || []), unitId];
+        updates.currentTurn = 'player1';
+      }
+
+      const updatedSession = await storage.updateMultiplayerSession(sessionId, updates);
+      res.json(updatedSession);
+    } catch (error) {
+      console.error("Error making ban:", error);
+      res.status(500).json({ message: "Failed to make ban" });
+    }
+  });
+
+  // Leaderboard endpoints
+  app.get("/api/leaderboard", async (req: any, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const leaderboard = await storage.getLeaderboard(limit);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  app.get("/api/leaderboard/user", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const entries = await storage.getUserLeaderboardEntries(userId);
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching user leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch user leaderboard" });
     }
   });
 

@@ -4,6 +4,9 @@ import {
   challenges,
   pickBanSessions,
   userChallenges,
+  deckOfFateCards,
+  battleRooms,
+  leaderboard,
   type User,
   type UpsertUser,
   type Unit,
@@ -14,6 +17,11 @@ import {
   type InsertPickBanSession,
   type UserChallenge,
   type InsertUserChallenge,
+  type DeckOfFateCard,
+  type BattleRoom,
+  type InsertBattleRoom,
+  type LeaderboardEntry,
+  type InsertLeaderboard,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, asc } from "drizzle-orm";
@@ -49,6 +57,27 @@ export interface IStorage {
   createUserChallenge(userChallenge: InsertUserChallenge): Promise<UserChallenge>;
   updateUserChallengeProgress(userId: string, challengeId: string, progress: number): Promise<UserChallenge | undefined>;
   completeUserChallenge(userId: string, challengeId: string): Promise<UserChallenge | undefined>;
+  
+  // Deck of Fate operations
+  getAllDeckOfFateCards(): Promise<DeckOfFateCard[]>;
+  getRandomDeckOfFateCards(count: number): Promise<DeckOfFateCard[]>;
+  getDeckOfFateCardsByRarity(rarity: string): Promise<DeckOfFateCard[]>;
+  
+  // Battle Room operations
+  createBattleRoom(battleRoom: InsertBattleRoom): Promise<BattleRoom>;
+  getBattleRoomByCode(roomCode: string): Promise<BattleRoom | undefined>;
+  joinBattleRoom(roomCode: string, userId: string): Promise<BattleRoom | undefined>;
+  updateBattleRoom(roomId: string, updates: Partial<BattleRoom>): Promise<BattleRoom | undefined>;
+  
+  // Multiplayer Session operations
+  createMultiplayerSession(session: InsertPickBanSession): Promise<PickBanSession>;
+  updateMultiplayerSession(sessionId: string, updates: Partial<PickBanSession>): Promise<PickBanSession | undefined>;
+  getMultiplayerSession(sessionId: string): Promise<PickBanSession | undefined>;
+  
+  // Leaderboard operations
+  createLeaderboardEntry(entry: InsertLeaderboard): Promise<LeaderboardEntry>;
+  getLeaderboard(limit?: number): Promise<LeaderboardEntry[]>;
+  getUserLeaderboardEntries(userId: string): Promise<LeaderboardEntry[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -203,6 +232,105 @@ export class DatabaseStorage implements IStorage {
       ))
       .returning();
     return userChallenge;
+  }
+
+  // Deck of Fate operations
+  async getAllDeckOfFateCards(): Promise<DeckOfFateCard[]> {
+    return await db.select().from(deckOfFateCards).where(eq(deckOfFateCards.isActive, true));
+  }
+
+  async getRandomDeckOfFateCards(count: number): Promise<DeckOfFateCard[]> {
+    const cards = await db.select().from(deckOfFateCards).where(eq(deckOfFateCards.isActive, true));
+    const shuffled = cards.sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, count);
+  }
+
+  async getDeckOfFateCardsByRarity(rarity: string): Promise<DeckOfFateCard[]> {
+    return await db.select().from(deckOfFateCards)
+      .where(and(eq(deckOfFateCards.rarity, rarity), eq(deckOfFateCards.isActive, true)));
+  }
+
+  // Battle Room operations
+  async createBattleRoom(battleRoom: InsertBattleRoom): Promise<BattleRoom> {
+    const [newRoom] = await db.insert(battleRooms).values(battleRoom).returning();
+    return newRoom;
+  }
+
+  async getBattleRoomByCode(roomCode: string): Promise<BattleRoom | undefined> {
+    const [room] = await db.select().from(battleRooms)
+      .where(and(eq(battleRooms.roomCode, roomCode), eq(battleRooms.isActive, true)));
+    return room;
+  }
+
+  async joinBattleRoom(roomCode: string, userId: string): Promise<BattleRoom | undefined> {
+    const room = await this.getBattleRoomByCode(roomCode);
+    if (!room || room.currentPlayers >= room.maxPlayers) return undefined;
+
+    const [updatedRoom] = await db.update(battleRooms)
+      .set({ 
+        currentPlayers: room.currentPlayers + 1,
+      })
+      .where(eq(battleRooms.id, room.id))
+      .returning();
+    return updatedRoom;
+  }
+
+  async updateBattleRoom(roomId: string, updates: Partial<BattleRoom>): Promise<BattleRoom | undefined> {
+    const [updatedRoom] = await db.update(battleRooms)
+      .set(updates)
+      .where(eq(battleRooms.id, roomId))
+      .returning();
+    return updatedRoom;
+  }
+
+  // Multiplayer Session operations
+  async createMultiplayerSession(session: InsertPickBanSession): Promise<PickBanSession> {
+    const [newSession] = await db.insert(pickBanSessions).values(session).returning();
+    return newSession;
+  }
+
+  async updateMultiplayerSession(sessionId: string, updates: Partial<PickBanSession>): Promise<PickBanSession | undefined> {
+    const [updatedSession] = await db.update(pickBanSessions)
+      .set(updates)
+      .where(eq(pickBanSessions.id, sessionId))
+      .returning();
+    return updatedSession;
+  }
+
+  async getMultiplayerSession(sessionId: string): Promise<PickBanSession | undefined> {
+    const [session] = await db.select().from(pickBanSessions).where(eq(pickBanSessions.id, sessionId));
+    return session;
+  }
+
+  // Leaderboard operations
+  async createLeaderboardEntry(entry: InsertLeaderboard): Promise<LeaderboardEntry> {
+    const [newEntry] = await db.insert(leaderboard).values(entry).returning();
+    return newEntry;
+  }
+
+  async getLeaderboard(limit: number = 50): Promise<LeaderboardEntry[]> {
+    return await db.select({
+      id: leaderboard.id,
+      userId: leaderboard.userId,
+      sessionId: leaderboard.sessionId,
+      comboWeirdness: leaderboard.comboWeirdness,
+      difficultyCompleted: leaderboard.difficultyCompleted,
+      specialAchievement: leaderboard.specialAchievement,
+      createdAt: leaderboard.createdAt,
+      // Join with users to get user info
+      userName: users.firstName,
+      userEmail: users.email,
+    })
+    .from(leaderboard)
+    .leftJoin(users, eq(leaderboard.userId, users.id))
+    .orderBy(desc(leaderboard.comboWeirdness), desc(leaderboard.createdAt))
+    .limit(limit);
+  }
+
+  async getUserLeaderboardEntries(userId: string): Promise<LeaderboardEntry[]> {
+    return await db.select().from(leaderboard)
+      .where(eq(leaderboard.userId, userId))
+      .orderBy(desc(leaderboard.createdAt));
   }
 }
 

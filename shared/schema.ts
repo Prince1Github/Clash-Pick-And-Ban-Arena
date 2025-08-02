@@ -66,10 +66,21 @@ export const challenges = pgTable("challenges", {
 export const pickBanSessions = pgTable("pick_ban_sessions", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id),
-  gameMode: varchar("game_mode").notNull(), // 'chaos', 'themed', 'hardcore', 'challenge'
+  gameMode: varchar("game_mode").notNull(), // 'chaos', 'themed', 'hardcore', 'challenge', 'multiplayer'
+  roomCode: varchar("room_code"), // For multiplayer sessions
+  isMultiplayer: boolean("is_multiplayer").default(false),
+  player1Id: varchar("player1_id").references(() => users.id),
+  player2Id: varchar("player2_id").references(() => users.id),
+  currentTurn: varchar("current_turn"), // player1 or player2
+  phase: varchar("phase").default('picking'), // picking, banning, completed
   picks: jsonb("picks").$type<string[]>().default([]),
   bans: jsonb("bans").$type<string[]>().default([]),
+  player1Picks: jsonb("player1_picks").$type<string[]>().default([]),
+  player1Bans: jsonb("player1_bans").$type<string[]>().default([]),
+  player2Picks: jsonb("player2_picks").$type<string[]>().default([]),
+  player2Bans: jsonb("player2_bans").$type<string[]>().default([]),
   challengeId: varchar("challenge_id").references(() => challenges.id),
+  deckOfFateCards: jsonb("deck_of_fate_cards").$type<string[]>().default([]),
   isCompleted: boolean("is_completed").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -82,6 +93,41 @@ export const userChallenges = pgTable("user_challenges", {
   maxProgress: integer("max_progress").default(1),
   isCompleted: boolean("is_completed").default(false),
   completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Deck of Fate cards for gameplay modifiers
+export const deckOfFateCards = pgTable("deck_of_fate_cards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: varchar("name").notNull(),
+  description: text("description").notNull(),
+  effect: text("effect").notNull(), // JSON string describing the effect
+  rarity: varchar("rarity").notNull(), // 'common', 'rare', 'epic', 'legendary'
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Battle rooms for multiplayer sessions
+export const battleRooms = pgTable("battle_rooms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  roomCode: varchar("room_code").notNull().unique(),
+  hostId: varchar("host_id").references(() => users.id),
+  sessionId: varchar("session_id").references(() => pickBanSessions.id),
+  maxPlayers: integer("max_players").default(2),
+  currentPlayers: integer("current_players").default(1),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  expiresAt: timestamp("expires_at"),
+});
+
+// Leaderboard for tracking weird combos and wins
+export const leaderboard = pgTable("leaderboard", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id),
+  sessionId: varchar("session_id").references(() => pickBanSessions.id),
+  comboWeirdness: integer("combo_weirdness").default(0), // Algorithm-calculated weirdness score
+  difficultyCompleted: varchar("difficulty_completed"),
+  specialAchievement: varchar("special_achievement"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -112,6 +158,21 @@ export const insertUserChallengeSchema = createInsertSchema(userChallenges).omit
   createdAt: true,
 });
 
+export const insertDeckOfFateCardSchema = createInsertSchema(deckOfFateCards).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertBattleRoomSchema = createInsertSchema(battleRooms).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertLeaderboardSchema = createInsertSchema(leaderboard).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -123,3 +184,9 @@ export type PickBanSession = typeof pickBanSessions.$inferSelect;
 export type InsertPickBanSession = z.infer<typeof insertPickBanSessionSchema>;
 export type UserChallenge = typeof userChallenges.$inferSelect;
 export type InsertUserChallenge = z.infer<typeof insertUserChallengeSchema>;
+export type DeckOfFateCard = typeof deckOfFateCards.$inferSelect;
+export type InsertDeckOfFateCard = z.infer<typeof insertDeckOfFateCardSchema>;
+export type BattleRoom = typeof battleRooms.$inferSelect;
+export type InsertBattleRoom = z.infer<typeof insertBattleRoomSchema>;
+export type LeaderboardEntry = typeof leaderboard.$inferSelect;
+export type InsertLeaderboard = z.infer<typeof insertLeaderboardSchema>;

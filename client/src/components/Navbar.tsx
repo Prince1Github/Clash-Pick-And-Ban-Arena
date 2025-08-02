@@ -13,7 +13,10 @@ export default function Navbar() {
   const navItems = [
     { path: "/", label: "Home" },
     { path: "/randomizer", label: "Randomizer" },
+    { path: "/multiplayer", label: "Multiplayer" },
+    { path: "/deck-of-fate", label: "Deck of Fate" },
     { path: "/challenges", label: "Challenges" },
+    { path: "/leaderboard", label: "Leaderboard" },
     { path: "/profile", label: "Profile" },
   ];
 

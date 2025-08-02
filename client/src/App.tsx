@@ -10,6 +10,9 @@ import Home from "@/pages/home";
 import Randomizer from "@/pages/randomizer";
 import Challenges from "@/pages/challenges";
 import Profile from "@/pages/profile";
+import Leaderboard from "@/pages/leaderboard";
+import Multiplayer from "@/pages/multiplayer";
+import DeckOfFate from "@/pages/deck-of-fate";
 import Navbar from "@/components/Navbar";
 
 function Router() {
@@ -27,6 +30,9 @@ function Router() {
             <Route path="/randomizer" component={Randomizer} />
             <Route path="/challenges" component={Challenges} />
             <Route path="/profile" component={Profile} />
+            <Route path="/leaderboard" component={Leaderboard} />
+            <Route path="/multiplayer" component={Multiplayer} />
+            <Route path="/deck-of-fate" component={DeckOfFate} />
           </>
         )}
         <Route component={NotFound} />
