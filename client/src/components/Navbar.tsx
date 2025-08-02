@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Shield, Menu } from "lucide-react";
 import { useState } from "react";
+import { type User } from "@shared/schema";
 
 export default function Navbar() {
   const { user } = useAuth();

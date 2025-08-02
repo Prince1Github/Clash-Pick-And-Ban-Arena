@@ -109,7 +109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUser(userId);
       if (user) {
         await storage.updateUserStats(userId, {
-          totalBattles: user.totalBattles + 1,
+          totalBattles: (user.totalBattles || 0) + 1,
         });
       }
 
@@ -178,8 +178,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const updatedStats = {
-        battlesWon: won ? user.battlesWon + 1 : user.battlesWon,
-        xp: user.xp + (won ? 50 : 25), // XP for completing battles
+        battlesWon: won ? (user.battlesWon || 0) + 1 : (user.battlesWon || 0),
+        xp: (user.xp || 0) + (won ? 50 : 25), // XP for completing battles
       };
 
       const updatedUser = await storage.updateUserStats(userId, updatedStats);

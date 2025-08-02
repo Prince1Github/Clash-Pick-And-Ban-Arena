@@ -130,7 +130,7 @@ export class DatabaseStorage implements IStorage {
 
   // Pick/Ban Session operations
   async createPickBanSession(session: InsertPickBanSession): Promise<PickBanSession> {
-    const [newSession] = await db.insert(pickBanSessions).values(session).returning();
+    const [newSession] = await db.insert(pickBanSessions).values([session]).returning();
     return newSession;
   }
 
@@ -179,14 +179,23 @@ export class DatabaseStorage implements IStorage {
   }
 
   async completeUserChallenge(userId: string, challengeId: string): Promise<UserChallenge | undefined> {
+    // First get the maxProgress value
+    const currentChallenge = await db.select()
+      .from(userChallenges)
+      .where(and(
+        eq(userChallenges.userId, userId),
+        eq(userChallenges.challengeId, challengeId)
+      ))
+      .limit(1);
+    
+    if (currentChallenge.length === 0) return undefined;
+    
     const [userChallenge] = await db
       .update(userChallenges)
       .set({ 
         isCompleted: true, 
         completedAt: new Date(),
-        progress: db.select({ maxProgress: userChallenges.maxProgress }).from(userChallenges)
-          .where(and(eq(userChallenges.userId, userId), eq(userChallenges.challengeId, challengeId)))
-          .limit(1) as any
+        progress: currentChallenge[0].maxProgress
       })
       .where(and(
         eq(userChallenges.userId, userId),

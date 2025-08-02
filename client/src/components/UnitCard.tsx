@@ -16,10 +16,10 @@ export default function UnitCard({ unit, type, index, isAnimating = false }: Uni
         return <CheckCircle className="text-3xl text-gaming-emerald" />;
       case "ban":
         return <XCircle className="text-3xl text-gaming-red" />;
+      case "placeholder":
+        return <Plus className="text-3xl text-gaming-emerald/50" />;
       default:
-        return type === "pick" ? 
-          <Plus className="text-3xl text-gaming-emerald/50" /> :
-          <Ban className="text-3xl text-gaming-red/50" />;
+        return <Plus className="text-3xl text-gaming-emerald/50" />;
     }
   };
 
@@ -29,8 +29,10 @@ export default function UnitCard({ unit, type, index, isAnimating = false }: Uni
         return "border-gaming-emerald";
       case "ban":
         return "border-gaming-red";
+      case "placeholder":
+        return "border-gaming-emerald/30";
       default:
-        return type === "pick" ? "border-gaming-emerald/30" : "border-gaming-red/30";
+        return "border-gaming-slate/30";
     }
   };
 
