@@ -1,26 +1,47 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useAuth } from "@/hooks/useAuth";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Dice6, Users, Target, TrendingUp, Zap, Flame, Palette, Crown } from "lucide-react";
+import { Dice6, Target, TrendingUp, Zap, Crown } from "lucide-react";
 import GameModeCard from "@/components/GameModeCard";
 import { GAME_MODES } from "@/data/units";
 import { useState } from "react";
 
 export default function Home() {
-  const { user } = useAuth();
   const [selectedMode, setSelectedMode] = useState<string>("");
 
-  const { data: userStats } = useQuery({
-    queryKey: ["/api/auth/user"],
-    enabled: !!user,
-  });
+  // Mock data for challenges
+  const recentChallenges = [
+    {
+      id: "1",
+      title: "No Rage, No Problem",
+      description: "Win a battle without using any Rage spells. Prove that raw strategy beats raw power!",
+      difficulty: "easy",
+      xpReward: 100
+    },
+    {
+      id: "2", 
+      title: "Air Force Only",
+      description: "Complete a battle using only flying units. Ground forces are for the weak!",
+      difficulty: "medium",
+      xpReward: 200
+    },
+    {
+      id: "3",
+      title: "David vs Goliath", 
+      description: "Win a battle without using any tank units (Giants, Golems, P.E.K.K.As). Size doesn't matter!",
+      difficulty: "hard",
+      xpReward: 400
+    }
+  ];
 
-  const { data: recentChallenges } = useQuery({
-    queryKey: ["/api/challenges"],
-  });
+  // Mock user stats
+  const userStats = {
+    level: 1,
+    totalBattles: 7,
+    battlesWon: 0,
+    challengesCompleted: 0
+  };
 
   return (
     <div className="min-h-screen pt-8">
@@ -43,8 +64,8 @@ export default function Home() {
             transition={{ duration: 0.8 }}
           >
             <h1 className="font-gaming text-4xl md:text-5xl font-bold mb-4">
-              <span className="text-gaming-cyan">Welcome back,</span>{" "}
-              <span className="text-slate-100">{user?.firstName || "Champion"}!</span>
+              <span className="text-gaming-cyan">Welcome to</span>{" "}
+              <span className="text-slate-100">Clash Pick & Ban Arena!</span>
             </h1>
             
             <p className="text-xl text-slate-300 mb-8 max-w-2xl mx-auto">
@@ -77,34 +98,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Quick Stats */}
-      <section className="py-8 px-4">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            {[
-              { label: "Level", value: userStats?.level || 1, icon: <TrendingUp className="text-gaming-cyan" /> },
-              { label: "Total Battles", value: userStats?.totalBattles || 0, icon: <Zap className="text-gaming-amber" /> },
-              { label: "Battles Won", value: userStats?.battlesWon || 0, icon: <Crown className="text-gaming-emerald" /> },
-              { label: "Challenges", value: userStats?.challengesCompleted || 0, icon: <Target className="text-gaming-red" /> },
-            ].map((stat, index) => (
-              <motion.div
-                key={stat.label}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="bg-gaming-dark border border-gaming-blue/30 hover:border-gaming-cyan transition-all">
-                  <CardContent className="p-4 text-center">
-                    <div className="flex justify-center mb-2">{stat.icon}</div>
-                    <div className="text-2xl font-bold text-slate-100 mb-1">{stat.value}</div>
-                    <div className="text-sm text-slate-400">{stat.label}</div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
+
 
       {/* Game Modes */}
       <section className="py-12 px-4">
@@ -158,7 +152,7 @@ export default function Home() {
           </div>
           
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {recentChallenges?.slice(0, 3).map((challenge: any, index: number) => (
+            {recentChallenges.map((challenge: any, index: number) => (
               <motion.div
                 key={challenge.id}
                 initial={{ opacity: 0, y: 20 }}
@@ -178,7 +172,7 @@ export default function Home() {
                       </span>
                       <div className="text-gaming-cyan">
                         {challenge.difficulty === 'legendary' ? <Crown /> :
-                         challenge.difficulty === 'hard' ? <Flame /> :
+                         challenge.difficulty === 'hard' ? <Zap /> :
                          challenge.difficulty === 'medium' ? <Zap /> :
                          <Target />}
                       </div>

@@ -1,23 +1,16 @@
-import { useAuth } from "@/hooks/useAuth";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Shield, Menu } from "lucide-react";
 import { useState } from "react";
-import { type User } from "@shared/schema";
 
 export default function Navbar() {
-  const { user } = useAuth();
   const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const navItems = [
     { path: "/", label: "Home" },
     { path: "/randomizer", label: "Randomizer" },
-    { path: "/multiplayer", label: "Multiplayer" },
-    { path: "/deck-of-fate", label: "Deck of Fate" },
     { path: "/challenges", label: "Challenges" },
-    { path: "/leaderboard", label: "Leaderboard" },
-    { path: "/profile", label: "Profile" },
   ];
 
   return (
@@ -47,19 +40,6 @@ export default function Navbar() {
           </div>
           
           <div className="flex items-center space-x-4">
-            <div className="hidden md:flex items-center space-x-3">
-              <span className="text-sm text-slate-400">Welcome back,</span>
-              <span className="text-gaming-cyan font-semibold">
-                {user?.firstName || "Player"}
-              </span>
-              {user?.profileImageUrl && (
-                <img
-                  src={user.profileImageUrl}
-                  alt="User Avatar"
-                  className="w-8 h-8 rounded-full object-cover border-2 border-gaming-cyan"
-                />
-              )}
-            </div>
             <Button
               variant="ghost"
               size="sm"
@@ -67,14 +47,6 @@ export default function Navbar() {
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             >
               <Menu className="text-xl" />
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="hidden md:block border-gaming-blue text-gaming-blue hover:bg-gaming-blue hover:text-white"
-              onClick={() => window.location.href = '/api/logout'}
-            >
-              Logout
             </Button>
           </div>
         </div>
@@ -98,14 +70,6 @@ export default function Navbar() {
                 {item.label}
               </Link>
             ))}
-            <Button
-              variant="outline"
-              size="sm"
-              className="w-full mt-4 border-gaming-blue text-gaming-blue hover:bg-gaming-blue hover:text-white"
-              onClick={() => window.location.href = '/api/logout'}
-            >
-              Logout
-            </Button>
           </div>
         </div>
       )}

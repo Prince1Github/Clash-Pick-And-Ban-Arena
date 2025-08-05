@@ -1,23 +1,71 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { useAuth } from "@/hooks/useAuth";
-import { isUnauthorizedError } from "@/lib/authUtils";
-import { apiRequest } from "@/lib/queryClient";
 import ChallengeCard from "@/components/ChallengeCard";
 import { Plus, Shuffle } from "lucide-react";
 import { type Challenge } from "@shared/schema";
 
+// Mock challenges data
+const mockChallenges: Challenge[] = [
+  {
+    id: "1",
+    title: "No Rage, No Problem",
+    description: "Win a battle without using any Rage spells. Prove that raw strategy beats raw power!",
+    difficulty: "easy",
+    xpReward: 100,
+    createdBy: "system",
+    createdAt: new Date(),
+    isActive: true
+  },
+  {
+    id: "2",
+    title: "Air Force Only",
+    description: "Complete a battle using only flying units. Ground forces are for the weak!",
+    difficulty: "medium",
+    xpReward: 200,
+    createdBy: "system",
+    createdAt: new Date(),
+    isActive: true
+  },
+  {
+    id: "3",
+    title: "David vs Goliath",
+    description: "Win a battle without using any tank units (Giants, Golems, P.E.K.K.As). Size doesn't matter!",
+    difficulty: "hard",
+    xpReward: 400,
+    createdBy: "system",
+    createdAt: new Date(),
+    isActive: true
+  },
+  {
+    id: "4",
+    title: "Spell Master",
+    description: "Win using only spells and no troops. Pure magic power!",
+    difficulty: "medium",
+    xpReward: 200,
+    createdBy: "system",
+    createdAt: new Date(),
+    isActive: true
+  },
+  {
+    id: "5",
+    title: "Legendary Challenge",
+    description: "Win with only legendary units. Show off your rare collection!",
+    difficulty: "legendary",
+    xpReward: 1000,
+    createdBy: "system",
+    createdAt: new Date(),
+    isActive: true
+  }
+];
+
 export default function Challenges() {
   const { toast } = useToast();
-  const { isAuthenticated } = useAuth();
-  const queryClient = useQueryClient();
   
   const [showSubmitForm, setShowSubmitForm] = useState(false);
   const [newChallenge, setNewChallenge] = useState({
@@ -26,124 +74,81 @@ export default function Challenges() {
     difficulty: "easy",
     xpReward: 100,
   });
+  const [challenges, setChallenges] = useState(mockChallenges);
+  const [userChallenges, setUserChallenges] = useState<any[]>([]);
 
-  const { data: challenges, isLoading } = useQuery({
-    queryKey: ["/api/challenges"],
-    enabled: isAuthenticated,
-  });
+  const handleRandomChallenge = () => {
+    const randomChallenge = challenges[Math.floor(Math.random() * challenges.length)];
+    toast({
+      title: "Random Challenge Selected!",
+      description: randomChallenge.title,
+    });
+    // Auto-scroll to the challenge in the list
+    document.getElementById(`challenge-${randomChallenge.id}`)?.scrollIntoView({ 
+      behavior: 'smooth' 
+    });
+  };
 
-  const { data: userChallenges } = useQuery({
-    queryKey: ["/api/user-challenges"],
-    enabled: isAuthenticated,
-  });
-
-  const randomChallengeMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("GET", "/api/challenges/random");
-    },
-    onSuccess: async (response) => {
-      const challenge = await response.json();
-      toast({
-        title: "Random Challenge Selected!",
-        description: challenge.title,
-      });
-      // Auto-scroll to the challenge in the list
-      document.getElementById(`challenge-${challenge.id}`)?.scrollIntoView({ 
-        behavior: 'smooth' 
-      });
-    },
-    onError: (error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
+  const handleSubmitChallenge = () => {
+    if (!newChallenge.title || !newChallenge.description) {
       toast({
         title: "Error",
-        description: "Failed to get random challenge. Please try again.",
+        description: "Please fill in all fields.",
         variant: "destructive",
       });
-    },
-  });
+      return;
+    }
 
-  const submitChallengeMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/challenges", newChallenge);
-    },
-    onSuccess: async (response) => {
-      const challenge = await response.json();
-      queryClient.invalidateQueries({ queryKey: ["/api/challenges"] });
-      setNewChallenge({
-        title: "",
-        description: "",
-        difficulty: "easy",
-        xpReward: 100,
-      });
-      setShowSubmitForm(false);
-      toast({
-        title: "Challenge Submitted!",
-        description: "Your challenge has been added to the community pool.",
-      });
-    },
-    onError: (error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      toast({
-        title: "Error",
-        description: "Failed to submit challenge. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
+    const challenge: Challenge = {
+      id: Date.now().toString(),
+      title: newChallenge.title,
+      description: newChallenge.description,
+      difficulty: newChallenge.difficulty as any,
+      xpReward: newChallenge.xpReward,
+      createdBy: "user",
+      createdAt: new Date(),
+      isActive: true
+    };
 
-  const acceptChallengeMutation = useMutation({
-    mutationFn: async (challengeId: string) => {
-      return await apiRequest("POST", "/api/user-challenges/accept", { challengeId });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-challenges"] });
+    setChallenges([...challenges, challenge]);
+    setNewChallenge({
+      title: "",
+      description: "",
+      difficulty: "easy",
+      xpReward: 100,
+    });
+    setShowSubmitForm(false);
+    toast({
+      title: "Challenge Submitted!",
+      description: "Your challenge has been added to the community pool.",
+    });
+  };
+
+  const handleAcceptChallenge = (challengeId: string) => {
+    const existingChallenge = userChallenges.find(uc => uc.challengeId === challengeId);
+    if (existingChallenge) {
       toast({
-        title: "Challenge Accepted!",
-        description: "Good luck completing this challenge!",
+        title: "Already Accepted",
+        description: "You have already accepted this challenge!",
       });
-    },
-    onError: (error) => {
-      if (isUnauthorizedError(error)) {
-        toast({
-          title: "Unauthorized",
-          description: "You are logged out. Logging in again...",
-          variant: "destructive",
-        });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 500);
-        return;
-      }
-      toast({
-        title: "Error",
-        description: "Failed to accept challenge. Please try again.",
-        variant: "destructive",
-      });
-    },
-  });
+      return;
+    }
+
+    setUserChallenges([...userChallenges, {
+      challengeId,
+      progress: 0,
+      maxProgress: 1,
+      isCompleted: false
+    }]);
+
+    toast({
+      title: "Challenge Accepted!",
+      description: "Good luck completing this challenge!",
+    });
+  };
 
   const getUserChallengeProgress = (challengeId: string) => {
-    const userChallenge = userChallenges?.find((uc: any) => uc.challengeId === challengeId);
+    const userChallenge = userChallenges.find((uc: any) => uc.challengeId === challengeId);
     return {
       progress: userChallenge?.progress || 0,
       maxProgress: userChallenge?.maxProgress || 1,
@@ -165,12 +170,11 @@ export default function Challenges() {
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
-              onClick={() => randomChallengeMutation.mutate()}
-              disabled={randomChallengeMutation.isPending}
+              onClick={handleRandomChallenge}
               className="bg-gradient-to-r from-gaming-blue to-gaming-cyan hover:from-gaming-cyan hover:to-gaming-blue text-white font-bold py-3 px-6 rounded-lg transition-all duration-300"
             >
               <Shuffle className="mr-2" />
-              {randomChallengeMutation.isPending ? "Finding..." : "Random Challenge"}
+              Random Challenge
             </Button>
             
             <Button
@@ -249,12 +253,12 @@ export default function Challenges() {
                   
                   <div className="flex gap-4 justify-center">
                     <Button
-                      onClick={() => submitChallengeMutation.mutate()}
-                      disabled={!newChallenge.title || !newChallenge.description || submitChallengeMutation.isPending}
+                      onClick={handleSubmitChallenge}
+                      disabled={!newChallenge.title || !newChallenge.description}
                       className="bg-gradient-to-r from-gaming-blue to-gaming-cyan hover:from-gaming-cyan hover:to-gaming-blue text-white font-bold py-2 px-6 rounded-lg"
                     >
                       <Plus className="mr-2" />
-                      {submitChallengeMutation.isPending ? "Submitting..." : "Submit Challenge"}
+                      Submit Challenge
                     </Button>
                     
                     <Button
@@ -279,21 +283,7 @@ export default function Challenges() {
             Active Challenges
           </h2>
           
-          {isLoading ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="bg-gaming-dark border border-gaming-blue/30 rounded-xl p-6 animate-pulse">
-                  <div className="h-4 bg-gaming-slate rounded mb-4"></div>
-                  <div className="h-6 bg-gaming-slate rounded mb-3"></div>
-                  <div className="h-12 bg-gaming-slate rounded mb-4"></div>
-                  <div className="flex justify-between">
-                    <div className="h-4 bg-gaming-slate rounded w-16"></div>
-                    <div className="h-8 bg-gaming-slate rounded w-16"></div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : challenges && challenges.length > 0 ? (
+          {challenges && challenges.length > 0 ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
               {challenges.map((challenge: Challenge, index: number) => {
                 const { progress, maxProgress, isCompleted } = getUserChallengeProgress(challenge.id);
@@ -307,7 +297,7 @@ export default function Challenges() {
                   >
                     <ChallengeCard
                       challenge={challenge}
-                      onAccept={(challengeId) => acceptChallengeMutation.mutate(challengeId)}
+                      onAccept={(challengeId) => handleAcceptChallenge(challengeId)}
                       progress={progress}
                       maxProgress={maxProgress}
                       isCompleted={isCompleted}

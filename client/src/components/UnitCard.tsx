@@ -70,6 +70,7 @@ export default function UnitCard({ unit, type, index, isAnimating = false }: Uni
           {unit.type === 'spell' && '✨'}
           {unit.type === 'hero' && '👑'}
           {unit.type === 'equipment' && '🛡️'}
+          {unit.type === 'siege' && '🏰'}
         </span>
       </div>
       
