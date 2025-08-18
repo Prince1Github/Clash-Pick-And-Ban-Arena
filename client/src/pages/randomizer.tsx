@@ -214,12 +214,27 @@ export default function Randomizer() {
       
       // Fill remaining ban slots if needed
       if (bans.length < numBans) {
-        const remainingForBan = shuffledForBan.filter(unit => !bans.find(ban => ban.id === unit.id));
+        const remainingForBan = shuffledForBan.filter(
+          unit =>
+            !bans.find(ban => ban.id === unit.id) &&
+            !(heroBanCount >= 1 && unit.type === 'hero')
+        );
         bans.push(...remainingForBan.slice(0, numBans - bans.length));
       }
-      
+
+      // Ensure only one hero is included in bans
+      const finalBans: Unit[] = [];
+      let finalHeroCount = 0;
+      for (const unit of bans) {
+        if (unit.type === 'hero') {
+          if (finalHeroCount >= 1) continue;
+          finalHeroCount++;
+        }
+        finalBans.push(unit);
+      }
+
       setCurrentPicks(picks.slice(0, numPicks));
-      setCurrentBans(bans.slice(0, numBans));
+      setCurrentBans(finalBans.slice(0, numBans));
       setIsSpinning(false);
       
       toast({
