@@ -509,7 +509,7 @@ export const GAME_MODES = [
   {
     id: 'challenge',
     name: 'Challenge Roulette',
-    description: 'Get dare challenges with each pick. Win without using Rage Spells!',
+    description: 'Get daring challenges with each pick. Win without using Rage Spells!',
     icon: 'fas fa-target',
     color: 'gaming-cyan',
     gradient: 'from-gaming-cyan to-blue-600'
