@@ -44,8 +44,8 @@ A modern web application for Clash of Clans players to randomize their battle se
 
 1. **Clone the repository**
 ```bash
-git clone https://github.com/yourusername/clash-pick-ban-arena.git
-cd clash-pick-ban-arena
+git clone https://github.com/yourusername/clash-pick-and-ban-arena.git
+cd clash-pick-and-ban-arena
 ```
 
 2. **Install dependencies**
